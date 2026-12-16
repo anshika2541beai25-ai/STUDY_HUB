@@ -1,25 +1,37 @@
 import React, { useState } from 'react';
-import {
-  STUDENT_ATTENDANCE_SUMMARY,
-  STUDENT_SUBJECT_ATTENDANCE,
-  STUDENT_RECENT_ATTENDANCE_LOG,
-  STUDENT_COMPREHENSIVE_DOSSIER,
-} from '../../data/mockData';
+import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
 import ProgressBar from '../common/ProgressBar';
+import { NoLinkedChildNotice } from './LinkedChildCard';
 
 /**
  * ParentAttendance Component
- * Dedicated parent view for monitoring student class attendance,
+ * Dedicated read-only parent view for monitoring linked child's class attendance,
  * tracking low attendance debarment warnings, and reviewing subject logs.
  */
 function ParentAttendance() {
+  const { linkedStudent } = useAuth();
+  const {
+    attendanceSummary: summary,
+    subjectAttendance,
+    attendanceLog,
+  } = useData();
+
   const [filterSubject, setFilterSubject] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Absent' | 'Present'
+  const [statusFilter, setStatusFilter] = useState('All');
 
-  const student = STUDENT_COMPREHENSIVE_DOSSIER.personal;
-  const summary = STUDENT_ATTENDANCE_SUMMARY;
+  if (!linkedStudent) {
+    return <NoLinkedChildNotice />;
+  }
 
-  const filteredLogs = STUDENT_RECENT_ATTENDANCE_LOG.filter((log) => {
+  const student = {
+    fullName: linkedStudent.fullName,
+    universityRollNo: linkedStudent.studentId,
+    program: linkedStudent.department,
+    semester: linkedStudent.semester,
+  };
+
+  const filteredLogs = attendanceLog.filter((log) => {
     const matchSub = filterSubject === 'All' || log.subject === filterSubject;
     const matchStatus = statusFilter === 'All' || log.status === statusFilter;
     return matchSub && matchStatus;
@@ -181,7 +193,7 @@ function ParentAttendance() {
               </tr>
             </thead>
             <tbody>
-              {STUDENT_SUBJECT_ATTENDANCE.map((sub) => {
+              {subjectAttendance.map((sub) => {
                 const isShort = sub.percentage < 75.0;
                 return (
                   <tr
@@ -268,7 +280,7 @@ function ParentAttendance() {
               style={{ width: 'auto', fontSize: '0.85rem' }}
             >
               <option value="All">All Subjects</option>
-              {STUDENT_SUBJECT_ATTENDANCE.map((s) => (
+              {subjectAttendance.map((s) => (
                 <option key={s.id} value={s.subject}>
                   {s.subject}
                 </option>

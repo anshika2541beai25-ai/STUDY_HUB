@@ -1,55 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { INITIAL_COLLEGE_QUIZZES, INITIAL_QUIZ_SUBMISSIONS } from '../../data/mockData';
+import React, { useState } from 'react';
+import { useData } from '../../context/DataContext';
 import Toast from '../common/Toast';
 
-const STORAGE_QUIZZES_KEY = 'studysphere_quizzes';
-const STORAGE_SUBMISSIONS_KEY = 'studysphere_quiz_submissions';
-
 function MentorQuizzes({ user = {} }) {
+  const { quizzes, quizSubmissions: submissions, saveQuiz, deleteQuiz } = useData();
   const [toast, setToast] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [viewingSubmissionsQuiz, setViewingSubmissionsQuiz] = useState(null);
-
-  // Quizzes list from localStorage
-  const [quizzes, setQuizzes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_QUIZZES_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_COLLEGE_QUIZZES;
-    } catch {
-      return INITIAL_COLLEGE_QUIZZES;
-    }
-  });
-
-  // Submissions list from localStorage
-  const [submissions, setSubmissions] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_SUBMISSIONS_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_QUIZ_SUBMISSIONS;
-    } catch {
-      return INITIAL_QUIZ_SUBMISSIONS;
-    }
-  });
-
-  // Persist quizzes
-  useEffect(() => {
-    localStorage.setItem(STORAGE_QUIZZES_KEY, JSON.stringify(quizzes));
-  }, [quizzes]);
-
-  // Sync with student submissions from storage events
-  useEffect(() => {
-    const handleStorageChange = () => {
-      try {
-        const savedSubs = localStorage.getItem(STORAGE_SUBMISSIONS_KEY);
-        if (savedSubs) setSubmissions(JSON.parse(savedSubs));
-        const savedQz = localStorage.getItem(STORAGE_QUIZZES_KEY);
-        if (savedQz) setQuizzes(JSON.parse(savedQz));
-      } catch {
-        // fallback
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
 
   // Form State for creating a new Quiz
   const [title, setTitle] = useState('');
@@ -130,7 +87,7 @@ function MentorQuizzes({ user = {} }) {
   };
 
   // Submit new Quiz
-  const handlePublishQuiz = (e) => {
+  const handlePublishQuiz = async (e) => {
     e.preventDefault();
     const errs = validate();
     if (Object.keys(errs).length > 0) {
@@ -156,7 +113,7 @@ function MentorQuizzes({ user = {} }) {
       questions,
     };
 
-    setQuizzes([newQuiz, ...quizzes]);
+    await saveQuiz(newQuiz);
     setIsCreating(false);
     setTitle('');
     setDescription('');
@@ -178,7 +135,7 @@ function MentorQuizzes({ user = {} }) {
   // Delete Quiz
   const handleDeleteQuiz = (id) => {
     if (window.confirm('Are you sure you want to delete this quiz?')) {
-      setQuizzes(quizzes.filter((q) => q.id !== id));
+      deleteQuiz(id);
       setToast({ message: 'Quiz removed.', type: 'info' });
     }
   };

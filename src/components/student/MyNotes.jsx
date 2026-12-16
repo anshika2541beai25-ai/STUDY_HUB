@@ -1,77 +1,137 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { INITIAL_TEACHER_FEEDBACK } from '../../data/mockData';
+import { useData } from '../../context/DataContext';
 import Toast from '../common/Toast';
 
-const MENTOR_NOTES_STORAGE_KEY = 'studysphere_mentor_notes';
+const NOTE_CATEGORIES = ['DBMS & SQL', 'Applied Statistics', 'OOPS in Java', 'FEE (Electrical Eng.)', 'General'];
 
 /**
- * Notes Component (Student View)
- * Displays mentor guidance notes, lecture tips, and recommendations published by faculty mentors.
+ * MyNotes Component (Student View)
+ * Upgraded with two clean tabs:
+ * 1. My Personal Study Notes (Create, Edit, Delete, Categories/Folders, Search, Autosave)
+ * 2. Faculty Mentor Guidance Notes (existing synced feed from mentors)
  */
-function MyNotes({ user = {} }) {
+function MyNotes() {
+  const { personalNotes, savePersonalNote, deletePersonalNote, mentorFeedback } = useData();
+
+  const [activeTab, setActiveTab] = useState('personal'); // 'personal' | 'mentor'
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedSubject, setSelectedSubject] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [toast, setToast] = useState(null);
 
-  // Mentor guidance notes broadcast to students
-  const [mentorNotes, setMentorNotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(MENTOR_NOTES_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_TEACHER_FEEDBACK;
-    } catch {
-      return INITIAL_TEACHER_FEEDBACK;
-    }
-  });
+  // Personal note editor state (with autosave)
+  const [editingId, setEditingId] = useState(null);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteCategory, setNoteCategory] = useState('DBMS & SQL');
+  const [noteContent, setNoteContent] = useState('');
+  const [autosaveStatus, setAutosaveStatus] = useState('');
+  const [formError, setFormError] = useState('');
 
-  // Re-sync mentor notes if updated in another tab or mentor session
+  // Autosave when editing an existing personal note
   useEffect(() => {
-    const handleStorageChange = () => {
-      try {
-        const saved = localStorage.getItem(MENTOR_NOTES_STORAGE_KEY);
-        if (saved) {
-          setMentorNotes(JSON.parse(saved));
-        }
-      } catch {
-        // fallback
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+    if (!editingId) return;
+    if (!noteTitle.trim() && !noteContent.trim()) return;
 
-  // Extract distinct subjects
-  const subjects = useMemo(() => {
-    const set = new Set();
-    mentorNotes.forEach((n) => {
-      if (n.subject) set.add(n.subject);
+    setAutosaveStatus('Saving...');
+    const timer = setTimeout(() => {
+      savePersonalNote({
+        id: editingId,
+        title: noteTitle.trim() || 'Untitled Note',
+        category: noteCategory,
+        content: noteContent,
+      });
+      setAutosaveStatus('Saved ✓');
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [editingId, noteTitle, noteCategory, noteContent]);
+
+  const handleSaveNewNote = (e) => {
+    e.preventDefault();
+    if (!noteTitle.trim()) {
+      setFormError('Note title is required.');
+      return;
+    }
+    if (!noteContent.trim()) {
+      setFormError('Note content cannot be empty.');
+      return;
+    }
+    setFormError('');
+
+    savePersonalNote({
+      id: editingId || undefined,
+      title: noteTitle.trim(),
+      category: noteCategory,
+      content: noteContent.trim(),
     });
-    return ['All', ...Array.from(set)];
-  }, [mentorNotes]);
 
-  // Filter notes based on search keyword and selected subject
-  const filteredNotes = useMemo(() => {
-    return mentorNotes.filter((note) => {
-      const matchesSubject = selectedSubject === 'All' || note.subject === selectedSubject;
-      const term = searchTerm.toLowerCase().trim();
-      const matchesSearch =
+    setToast({
+      message: editingId ? 'Note updated!' : 'Personal note created!',
+      type: 'success',
+    });
+    setEditingId(null);
+    setNoteTitle('');
+    setNoteContent('');
+    setAutosaveStatus('');
+  };
+
+  const handleSelectEdit = (note) => {
+    setEditingId(note.id);
+    setNoteTitle(note.title);
+    setNoteCategory(note.category || 'General');
+    setNoteContent(note.content);
+    setFormError('');
+    setAutosaveStatus('Loaded');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setNoteTitle('');
+    setNoteContent('');
+    setFormError('');
+    setAutosaveStatus('');
+  };
+
+  const handleDeletePersonal = (id) => {
+    deletePersonalNote(id);
+    if (editingId === id) handleCancelEdit();
+    setToast({ message: 'Note deleted.', type: 'info' });
+  };
+
+  // Filtered personal notes
+  const filteredPersonal = useMemo(() => {
+    const term = searchTerm.toLowerCase().trim();
+    return personalNotes.filter((n) => {
+      const matchCat = selectedCategory === 'All' || n.category === selectedCategory;
+      const matchSearch =
+        !term ||
+        n.title.toLowerCase().includes(term) ||
+        n.content.toLowerCase().includes(term) ||
+        n.category.toLowerCase().includes(term);
+      return matchCat && matchSearch;
+    });
+  }, [personalNotes, selectedCategory, searchTerm]);
+
+  // Filtered mentor notes
+  const filteredMentorNotes = useMemo(() => {
+    const term = searchTerm.toLowerCase().trim();
+    return mentorFeedback.filter((note) => {
+      const matchCat = selectedCategory === 'All' || note.subject === selectedCategory;
+      const matchSearch =
         !term ||
         (note.subject && note.subject.toLowerCase().includes(term)) ||
         (note.text && note.text.toLowerCase().includes(term)) ||
-        (note.mentorName && note.mentorName.toLowerCase().includes(term)) ||
-        (note.studentName && note.studentName.toLowerCase().includes(term));
-      return matchesSubject && matchesSearch;
+        (note.mentorName && note.mentorName.toLowerCase().includes(term));
+      return matchCat && matchSearch;
     });
-  }, [mentorNotes, selectedSubject, searchTerm]);
+  }, [mentorFeedback, selectedCategory, searchTerm]);
 
-  // Copy note text directly to clipboard
   const handleCopyNote = (note) => {
     const textToCopy = `Course: ${note.subject}\nMentor: ${note.mentorName || 'Faculty Mentor'}\nDate: ${note.date}\nGuidance: ${note.text}`;
     if (navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(textToCopy);
-      setToast({ message: 'Note copied to clipboard! 📋', type: 'success' });
-    } else {
-      setToast({ message: 'Guidance text selected! 📝', type: 'info' });
     }
+    setToast({ message: 'Note copied to clipboard! 📋', type: 'success' });
   };
 
   return (
@@ -83,205 +143,246 @@ function MyNotes({ user = {} }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <h2 style={{ color: 'var(--primary-dark)', margin: 0, fontSize: '1.6rem' }}>
-              📚 Notes &amp; Faculty Guidance
+              📝 My Study Notes &amp; Mentor Guidance
             </h2>
-            <p style={{ color: 'var(--text-secondary)', marginTop: '6px', fontSize: '0.95rem', maxWidth: '720px' }}>
-              Official course study notes, lecture takeaways, and recommendations published by your mentors for all students.
+            <p style={{ color: 'var(--text-secondary)', marginTop: '6px', fontSize: '0.95rem' }}>
+              Create and organize personal study notes with folder categories and autosave, or review faculty mentor guidance.
             </p>
           </div>
-
-          {/* Quick Stats */}
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-            <div
-              style={{
-                backgroundColor: 'var(--bg-white)',
-                padding: '10px 16px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                textAlign: 'center',
-                minWidth: '100px',
-              }}
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              className={activeTab === 'personal' ? 'btn-primary' : 'btn-secondary'}
+              style={{ width: 'auto' }}
+              onClick={() => setActiveTab('personal')}
             >
-              <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--primary-medium)' }}>
-                {mentorNotes.length}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Total Notes
-              </div>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: 'var(--bg-white)',
-                padding: '10px 16px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                textAlign: 'center',
-                minWidth: '100px',
-              }}
+              📓 My Personal Notes ({personalNotes.length})
+            </button>
+            <button
+              type="button"
+              className={activeTab === 'mentor' ? 'btn-primary' : 'btn-secondary'}
+              style={{ width: 'auto' }}
+              onClick={() => setActiveTab('mentor')}
             >
-              <div style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--primary-dark)' }}>
-                {subjects.length > 1 ? subjects.length - 1 : 1}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Courses
-              </div>
-            </div>
+              👨‍🏫 Mentor Guidance ({mentorFeedback.length})
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* Search & Folder Filter Bar */}
       <div className="card" style={{ padding: '16px 20px' }}>
         <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: '12px', flex: 1, minWidth: '260px', flexWrap: 'wrap' }}>
-            {/* Search Input */}
-            <input
-              type="text"
-              className="form-input"
-              placeholder="🔍 Search notes by topic, keyword, or mentor..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ flex: 1, minWidth: '220px' }}
-            />
+          <input
+            type="text"
+            className="form-input"
+            placeholder="🔍 Search notes by title, content, or folder..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{ flex: 1, minWidth: '220px' }}
+          />
 
-            {/* Subject Dropdown */}
-            <select
-              className="form-select"
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              style={{ width: 'auto', minWidth: '180px' }}
-            >
-              {subjects.map((sub) => (
-                <option key={sub} value={sub}>
-                  {sub === 'All' ? '📂 All Subjects' : `📚 ${sub}`}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Quick subject pills */}
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            {subjects.slice(0, 4).map((sub) => (
+            {['All', ...NOTE_CATEGORIES].map((cat) => (
               <button
-                key={sub}
+                key={cat}
                 type="button"
-                className={selectedSubject === sub ? 'btn-primary' : 'btn-secondary'}
+                className={selectedCategory === cat ? 'btn-primary' : 'btn-secondary'}
                 style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem' }}
-                onClick={() => setSelectedSubject(sub)}
+                onClick={() => setSelectedCategory(cat)}
               >
-                {sub === 'All' ? 'All' : sub}
+                {cat === 'All' ? '📂 All Folders' : cat}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Notes Grid */}
-      <section>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-          <h3 style={{ color: 'var(--primary-dark)', margin: 0, fontSize: '1.3rem' }}>
-            📖 Mentor Guidance Notes ({filteredNotes.length})
-          </h3>
-          <span style={{ fontSize: '0.8rem', backgroundColor: 'var(--primary-subtle)', color: 'var(--primary-medium)', padding: '4px 10px', borderRadius: '12px', fontWeight: 'bold' }}>
-            Shared by Faculty Mentors
-          </span>
-        </div>
+      {activeTab === 'personal' ? (
+        <>
+          {/* Create / Edit Personal Note Card */}
+          <section className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0, color: 'var(--primary-dark)' }}>
+                {editingId ? '✏️ Edit Study Note' : '➕ Create New Study Note'}
+              </h3>
+              {autosaveStatus && (
+                <span style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: '600' }}>
+                  {autosaveStatus}
+                </span>
+              )}
+            </div>
 
-        {filteredNotes.length === 0 ? (
-          <div className="card" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-secondary)' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>📭</div>
-            <h4 style={{ margin: '0 0 6px 0', color: 'var(--primary-dark)' }}>No Notes Found</h4>
-            <p style={{ margin: 0, fontSize: '0.9rem' }}>
-              {searchTerm || selectedSubject !== 'All'
-                ? 'Try adjusting your search query or subject filter.'
-                : 'No mentor notes have been posted yet. Any notes shared by faculty mentors will appear here!'}
-            </p>
-          </div>
-        ) : (
-          <div className="notes-grid">
-            {filteredNotes.map((item) => (
-              <article
-                key={item.id}
-                className="note-card"
-                style={{
-                  borderLeft: '5px solid var(--primary-medium)',
-                  backgroundColor: 'var(--bg-white)',
-                  boxShadow: 'var(--shadow-sm)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '14px',
-                }}
-              >
+            {formError && <div className="error-message">{formError}</div>}
+
+            <form onSubmit={handleSaveNewNote} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                 <div>
-                  {/* Top Badges */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                    <span
-                      style={{
-                        fontSize: '0.78rem',
-                        backgroundColor: item.studentName === 'All Students' ? 'var(--primary-subtle)' : '#f1f5f9',
-                        color: item.studentName === 'All Students' ? 'var(--primary-medium)' : 'var(--text-secondary)',
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        fontWeight: '700',
-                      }}
-                    >
-                      {item.studentName === 'All Students' ? '📢 All Students' : `👤 Mentee: ${item.studentName}`}
-                    </span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      📅 {item.date}
-                    </span>
-                  </div>
-
-                  {/* Course Title */}
-                  <h4 className="note-card-title" style={{ marginTop: '12px', color: 'var(--primary-dark)', fontSize: '1.15rem' }}>
-                    📚 {item.subject}
-                  </h4>
-
-                  {/* Faculty details */}
-                  <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginTop: '2px', fontWeight: '500' }}>
-                    👨‍🏫 Faculty Mentor: <strong>{item.mentorName || 'Faculty Mentor'}</strong>
-                  </div>
-
-                  {/* Note Body */}
-                  <div
-                    style={{
-                      fontSize: '0.93rem',
-                      color: 'var(--text-primary)',
-                      marginTop: '12px',
-                      lineHeight: '1.65',
-                      backgroundColor: 'var(--accent-cream)',
-                      padding: '12px 14px',
-                      borderRadius: '8px',
-                      border: '1px solid #e2e8f0',
-                      whiteSpace: 'pre-wrap',
-                    }}
-                  >
-                    "{item.text}"
-                  </div>
+                  <label className="form-label" htmlFor="note-title">Note Title</label>
+                  <input
+                    id="note-title"
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. ACID Properties & Transactions"
+                    value={noteTitle}
+                    onChange={(e) => setNoteTitle(e.target.value)}
+                  />
                 </div>
-
-                {/* Footer Actions */}
-                <div style={{ paddingTop: '10px', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Verified Academic Note
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => handleCopyNote(item)}
-                    style={{ fontSize: '0.8rem', padding: '5px 12px', width: 'auto' }}
-                    title="Copy note text to clipboard"
+                <div>
+                  <label className="form-label" htmlFor="note-folder">Folder / Category</label>
+                  <select
+                    id="note-folder"
+                    className="form-select"
+                    value={noteCategory}
+                    onChange={(e) => setNoteCategory(e.target.value)}
                   >
-                    📋 Copy Text
+                    {NOTE_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label" htmlFor="note-content">Note Content</label>
+                <textarea
+                  id="note-content"
+                  className="form-textarea"
+                  rows="4"
+                  placeholder="Write your study notes, formulas, or key takeaways here..."
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button type="submit" className="btn-primary" style={{ width: 'auto' }}>
+                  {editingId ? '💾 Done Editing' : '💾 Save Note'}
+                </button>
+                {editingId && (
+                  <button type="button" className="btn-secondary" onClick={handleCancelEdit}>
+                    ✖ Cancel
                   </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+                )}
+              </div>
+            </form>
+          </section>
+
+          {/* Personal Notes Grid */}
+          {filteredPersonal.length === 0 ? (
+            <div className="card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+              No personal notes match your search or folder filter.
+            </div>
+          ) : (
+            <div className="notes-grid">
+              {filteredPersonal.map((note) => (
+                <article
+                  key={note.id}
+                  className="note-card"
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderLeft: '5px solid var(--primary-medium)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '700', backgroundColor: 'var(--primary-subtle)', color: 'var(--primary-medium)', padding: '3px 8px', borderRadius: '6px' }}>
+                        📁 {note.category}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{note.updatedAt}</span>
+                    </div>
+                    <h4 className="note-card-title" style={{ marginTop: '10px' }}>{note.title}</h4>
+                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>
+                      {note.content}
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '10px', borderTop: '1px solid var(--border-color)' }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.8rem' }}
+                      onClick={() => handleSelectEdit(note)}
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.8rem', color: '#dc2626' }}
+                      onClick={() => handleDeletePersonal(note.id)}
+                    >
+                      🗑️ Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        /* Mentor Guidance Notes Tab */
+        <section>
+          {filteredMentorNotes.length === 0 ? (
+            <div className="card" style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-secondary)' }}>
+              No mentor notes match your filter.
+            </div>
+          ) : (
+            <div className="notes-grid">
+              {filteredMentorNotes.map((item) => (
+                <article
+                  key={item.id}
+                  className="note-card"
+                  style={{
+                    borderLeft: '5px solid var(--primary-medium)',
+                    backgroundColor: 'var(--bg-white)',
+                    boxShadow: 'var(--shadow-sm)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '14px',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', backgroundColor: 'var(--primary-subtle)', color: 'var(--primary-medium)', padding: '3px 8px', borderRadius: '6px', fontWeight: '700' }}>
+                        {item.studentName === 'All Students' ? '📢 All Students' : `👤 ${item.studentName}`}
+                      </span>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>📅 {item.date}</span>
+                    </div>
+                    <h4 className="note-card-title" style={{ marginTop: '12px' }}>📚 {item.subject}</h4>
+                    <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', fontWeight: '500' }}>
+                      👨‍🏫 Mentor: <strong>{item.mentorName || 'Faculty Mentor'}</strong>
+                    </div>
+                    <div style={{ fontSize: '0.92rem', color: 'var(--text-primary)', marginTop: '10px', backgroundColor: 'var(--accent-cream)', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      "{item.text}"
+                    </div>
+                    {item.suggestions && (
+                      <div style={{ marginTop: '8px', fontSize: '0.85rem', color: '#0369a1' }}>
+                        💡 <strong>Suggestion:</strong> {item.suggestions}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ paddingTop: '10px', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => handleCopyNote(item)}
+                      style={{ fontSize: '0.8rem', padding: '5px 12px', width: 'auto' }}
+                    >
+                      📋 Copy Text
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

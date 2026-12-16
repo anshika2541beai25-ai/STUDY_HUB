@@ -4,44 +4,62 @@ import { useAuth } from '../../context/AuthContext';
 import { BrandLogo, LogoutIcon } from './Icons';
 
 /**
- * Sidebar Component with clean academic vector logos.
+ * Sidebar Component with responsive mobile drawer support.
  */
-function Sidebar({ navItems }) {
-  const navigate   = useNavigate();
-  const location   = useLocation();
+function Sidebar({ navItems, isOpen = false, onClose }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { logout } = useAuth();
 
+  const handleNavigate = (path) => {
+    navigate(path);
+    if (onClose) onClose();
+  };
+
   return (
-    <div className="sidebar">
-      <div className="sidebar-brand">
-        <div style={{ color: 'var(--primary-light)', display: 'flex', alignItems: 'center' }}>
-          <BrandLogo size={32} />
-        </div>
-        <div style={{ letterSpacing: '0.5px' }}>StudySphere</div>
-      </div>
-
-      <nav className="sidebar-nav">
-        {navItems.map((item) => (
+    <>
+      {isOpen && <div className="sidebar-backdrop" onClick={onClose} />}
+      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+        <div className="sidebar-brand">
+          <div style={{ color: 'var(--primary-light)', display: 'flex', alignItems: 'center' }}>
+            <BrandLogo size={32} />
+          </div>
+          <div style={{ letterSpacing: '0.5px' }}>StudySphere</div>
           <button
-            key={item.id}
-            className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
-            onClick={() => navigate(item.path)}
+            type="button"
+            className="sidebar-close-btn"
+            onClick={onClose}
+            aria-label="Close navigation menu"
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', opacity: location.pathname === item.path ? 1 : 0.85 }}>
-              {item.icon}
-            </span>
-            <span>{item.label}</span>
+            ✕
           </button>
-        ))}
+        </div>
 
-        <button className="nav-item logout" onClick={logout}>
-          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <LogoutIcon size={18} />
-          </span>
-          <span>Logout</span>
-        </button>
-      </nav>
-    </div>
+        <nav className="sidebar-nav">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
+              onClick={() => handleNavigate(item.path)}
+              style={{ padding: '10px 14px' }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', opacity: location.pathname === item.path ? 1 : 0.85 }}>
+                {item.icon}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+
+          <button type="button" className="nav-item logout" onClick={logout}>
+            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+              <LogoutIcon size={18} />
+            </span>
+            <span>Logout</span>
+          </button>
+        </nav>
+      </aside>
+    </>
   );
 }
 

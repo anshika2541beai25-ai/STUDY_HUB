@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import {
-  STUDENT_UMC_DISCIPLINE_RECORDS,
-  STUDENT_COMPREHENSIVE_DOSSIER,
-} from '../../data/mockData';
+import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
 import Toast from '../common/Toast';
 import Modal from '../common/Modal';
+import { NoLinkedChildNotice } from './LinkedChildCard';
 
 /**
  * ParentDiscipline Component
@@ -12,12 +11,21 @@ import Modal from '../common/Modal';
  * exam committee verdicts, and proctorial action items.
  */
 function ParentDiscipline() {
+  const { linkedStudent } = useAuth();
+  const { disciplineRecords: records, studentDossier } = useData();
   const [toast, setToast] = useState(null);
   const [selectedCase, setSelectedCase] = useState(null);
 
-  const student = STUDENT_COMPREHENSIVE_DOSSIER.personal;
-  const mentor = STUDENT_COMPREHENSIVE_DOSSIER.mentor;
-  const records = STUDENT_UMC_DISCIPLINE_RECORDS;
+  if (!linkedStudent) {
+    return <NoLinkedChildNotice />;
+  }
+
+  const student = {
+    fullName: linkedStudent.fullName,
+    universityRollNo: linkedStudent.studentId,
+    program: linkedStudent.department,
+  };
+  const mentor = studentDossier.mentor;
 
   const activeUMCCase = records.find((r) => r.currentStatus === 'Active Penalty Imposed');
 

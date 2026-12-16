@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
+import { updateStudentTableProfile } from '../../services/supabaseService';
 import ProgressBar from '../common/ProgressBar';
 import Toast from '../common/Toast';
-import { StudentAvatarIcon, ProfileIcon } from '../common/Icons';
+import ChangePasswordCard from '../common/ChangePasswordCard';
+import { StudentAvatarIcon } from '../common/Icons';
 
 export function StatCard({ title, value, icon }) {
   return (
@@ -14,26 +18,30 @@ export function StatCard({ title, value, icon }) {
 }
 
 function StudentProfile({ user = {} }) {
+  const { updateProfile, isSupabaseConfigured } = useAuth();
+  const { focusHistory, personalNotes } = useData();
   const fileInputRef = useRef(null);
 
-  const [profile, setProfile] = useState(() => {
-    const savedProfile = localStorage.getItem('studysphere_profile');
-    if (savedProfile) {
-      try {
-        return JSON.parse(savedProfile);
-      } catch {
-        // fallback
-      }
-    }
-    return {
-      name: user.name || 'Aarav Sharma',
-      studentClass: user.class || 'B.Tech CSE - Semester 6',
-      studentId: user.id || 'STU2026',
-      email: user.email || 'aarav@studysphere.edu',
-      role: user.role || 'Student',
-      avatar: null,
-    };
-  });
+  const [profile, setProfile] = useState(() => ({
+    name: user.name || 'Aarav Sharma',
+    studentClass: user.class || `${user.department || 'B.Tech CSE'} - ${user.semester || 'Semester 6'}`,
+    studentId: user.studentId || user.id || 'STU2026',
+    email: user.email || 'aarav@studysphere.edu',
+    role: user.role || 'Student',
+    avatar: user.avatar || null,
+  }));
+
+  // Keep profile synced with authenticated user from Supabase / AuthContext
+  useEffect(() => {
+    setProfile((prev) => ({
+      ...prev,
+      name: user.name || prev.name,
+      studentClass: user.class || `${user.department || 'B.Tech CSE'} - ${user.semester || 'Semester 6'}`,
+      studentId: user.studentId || user.id || prev.studentId,
+      email: user.email || prev.email,
+      avatar: user.avatar !== undefined ? user.avatar : prev.avatar,
+    }));
+  }, [user]);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(profile.name);
@@ -91,8 +99,8 @@ function StudentProfile({ user = {} }) {
     }
   };
 
-  // Save profile
-  const handleSaveProfile = (e) => {
+  // Save profile to Supabase & AuthContext
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     const updatedProfile = {
       ...profile,
@@ -102,6 +110,15 @@ function StudentProfile({ user = {} }) {
       avatar: editAvatar,
     };
     setProfile(updatedProfile);
+    await updateProfile({ name: editName, email: editEmail, class: editClass, avatar: editAvatar });
+    if (isSupabaseConfigured && user.studentRecordId) {
+      await updateStudentTableProfile(user.studentRecordId, {
+        name: editName,
+        email: editEmail,
+        department: user.department || 'Computer Science & Engineering',
+        semester: user.semester || 'Semester 6',
+      });
+    }
     setIsEditing(false);
     setToastMessage('Profile updated successfully! ✅');
   };
@@ -332,13 +349,17 @@ function StudentProfile({ user = {} }) {
         )}
       </section>
 
-      {/* SECTION 1: Study Statistics */}
+      {/* SECTION 1: Study Statistics (Dynamic) */}
       <section>
         <h3 style={{ marginBottom: '14px', color: 'var(--primary-dark)' }}>📊 Study Statistics</h3>
         <div className="dashboard-grid">
-          <StatCard title="Focus Time" value="12h 40m" icon="⏱️" />
-          <StatCard title="Notes Created" value="8" icon="📝" />
-          <StatCard title="Study Streak" value="6 days" icon="🔥" />
+          <StatCard
+            title="Focus Time"
+            value={`${focusHistory.filter((f) => f.sessionType === 'focus').reduce((a, b) => a + b.durationMinutes, 0)} mins`}
+            icon="⏱️"
+          />
+          <StatCard title="Notes Created" value={String(personalNotes.length)} icon="📝" />
+          <StatCard title="Focus Sessions" value={String(focusHistory.filter((f) => f.sessionType === 'focus').length)} icon="🔥" />
         </div>
       </section>
 
@@ -383,6 +404,9 @@ function StudentProfile({ user = {} }) {
           <p style={{ fontSize: '0.9rem', opacity: 0.9 }}>Keep studying consistently to reach 7 days!</p>
         </div>
       </section>
+
+      {/* SECTION 4: Account Security */}
+      <ChangePasswordCard />
     </div>
   );
 }

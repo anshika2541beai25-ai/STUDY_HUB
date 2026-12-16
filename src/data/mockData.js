@@ -363,4 +363,384 @@ export const INITIAL_QUIZ_SUBMISSIONS = [
   },
 ];
 
+// ============================================================================
+// SEMESTER-WISE ACADEMIC PERFORMANCE HISTORY (FOR ANALYTICS & PARENT REPORTS)
+// ============================================================================
+export const INITIAL_SEMESTER_HISTORY = [
+  { semester: 'Sem 1', sgpa: 8.10, percentage: 81, credits: 22 },
+  { semester: 'Sem 2', sgpa: 8.35, percentage: 84, credits: 22 },
+  { semester: 'Sem 3', sgpa: 8.50, percentage: 85, credits: 24 },
+  { semester: 'Sem 4', sgpa: 8.65, percentage: 87, credits: 22 },
+  { semester: 'Sem 5', sgpa: 8.45, percentage: 86, credits: 24 },
+  { semester: 'Sem 6', sgpa: 9.02, percentage: 90, credits: 24 },
+];
+
+// ============================================================================
+// MENTOR ASSIGNMENTS & STUDENT SUBMISSIONS
+// ============================================================================
+export const INITIAL_ASSIGNMENTS = [
+  {
+    id: 'assign-1',
+    title: 'ER Diagram & 3NF Normalization Case Study',
+    subject: 'DBMS & SQL',
+    description: 'Design a complete ER diagram for a University Library Management System and normalize all tables up to BCNF with SQL DDL scripts.',
+    targetGroup: 'All Students',
+    dueDate: '2026-12-24',
+    maxMarks: 100,
+    resourceUrl: 'https://www.postgresql.org/docs/current/ddl.html',
+    mentorName: 'Dr. Ramesh Verma',
+    createdAt: '2026-12-10',
+  },
+  {
+    id: 'assign-2',
+    title: 'Hypothesis Testing & ANOVA Lab Report',
+    subject: 'Applied Statistics',
+    description: 'Perform one-way ANOVA and Chi-Square independence tests on the sample dataset and attach your formatted PDF or DOCX report.',
+    targetGroup: 'All Students',
+    dueDate: '2026-12-28',
+    maxMarks: 50,
+    resourceUrl: 'https://stattrek.com/anova/one-way-anova',
+    mentorName: 'Prof. Sunita Rao',
+    createdAt: '2026-12-12',
+  },
+  {
+    id: 'assign-3',
+    title: 'Java Multithreading & Exception Handling Project',
+    subject: 'OOPS in Java',
+    description: 'Implement a thread-safe banking queue simulation using synchronized blocks and custom exceptions. Submit documentation in PDF or DOCX.',
+    targetGroup: 'Aarav Sharma',
+    dueDate: '2026-12-20',
+    maxMarks: 50,
+    resourceUrl: 'https://docs.oracle.com/javase/tutorial/essential/concurrency/',
+    mentorName: 'Dr. Ramesh Verma',
+    createdAt: '2026-12-05',
+  },
+];
+
+export const INITIAL_ASSIGNMENT_SUBMISSIONS = [
+  {
+    id: 'subm-1',
+    assignmentId: 'assign-3',
+    studentId: 'STU2026',
+    studentName: 'Aarav Sharma',
+    studentRoll: '22CS101',
+    fileName: 'Aarav_Java_Multithreading_Report.pdf',
+    fileType: 'application/pdf',
+    fileSize: '1.2 MB',
+    studentNotes: 'Implemented Producer-Consumer with ReentrantLock and unit test cases.',
+    status: 'Graded',
+    marksObtained: 46,
+    maxMarks: 50,
+    mentorFeedback: 'Clean thread synchronization and clear exception hierarchy. Great work!',
+    submittedAt: '2026-12-11 14:20',
+    reviewedAt: '2026-12-12 10:15',
+  },
+];
+
+// ============================================================================
+// STUDENT STUDY PLANNER (DAILY & WEEKLY GOALS)
+// ============================================================================
+export const INITIAL_STUDY_PLANS = [
+  {
+    id: 'plan-1',
+    title: 'Solve 15 SQL Join & Indexing Practice Problems',
+    subject: 'DBMS & SQL',
+    planType: 'daily',
+    dueDate: '2026-12-16',
+    reminderTime: '18:00',
+    completed: false,
+  },
+  {
+    id: 'plan-2',
+    title: 'Revise Probability Distributions & Z-Score Tables',
+    subject: 'Applied Statistics',
+    planType: 'daily',
+    dueDate: '2026-12-16',
+    reminderTime: '20:00',
+    completed: true,
+  },
+  {
+    id: 'plan-3',
+    title: 'Complete Java Collections & Streams Mock Sheet',
+    subject: 'OOPS in Java',
+    planType: 'weekly',
+    dueDate: '2026-12-21',
+    reminderTime: '17:00',
+    completed: false,
+  },
+];
+
+// ============================================================================
+// STUDENT PERSONAL NOTES (FOLDERS / CATEGORIES)
+// ============================================================================
+export const INITIAL_PERSONAL_NOTES = [
+  {
+    id: 'pnote-1',
+    title: 'DBMS Normalization (1NF to BCNF)',
+    category: 'DBMS & SQL',
+    content: '1NF: Atomic values only.\n2NF: No partial dependency on candidate key.\n3NF: No transitive dependencies.\nBCNF: For every FD X -> Y, X must be a super key.',
+    updatedAt: '2026-12-10 11:30',
+  },
+  {
+    id: 'pnote-2',
+    title: 'Thevenin & Norton Theorems Summary',
+    category: 'FEE (Electrical Eng.)',
+    content: '1. Remove load resistor RL.\n2. Find open-circuit voltage Vth.\n3. Turn off independent sources (short V, open I) to find Rth.\n4. Reconnect RL for load current.',
+    updatedAt: '2026-12-12 16:05',
+  },
+];
+
+// ============================================================================
+// FOCUS TIMER SESSION HISTORY
+// ============================================================================
+export const INITIAL_FOCUS_HISTORY = [
+  { id: 'foc-1', sessionType: 'focus', durationMinutes: 25, label: 'DBMS BCNF Revision', completedAt: '2026-12-14 17:30' },
+  { id: 'foc-2', sessionType: 'break', durationMinutes: 5, label: 'Short Break', completedAt: '2026-12-14 17:35' },
+  { id: 'foc-3', sessionType: 'focus', durationMinutes: 45, label: 'Applied Statistics Lab', completedAt: '2026-12-14 19:15' },
+];
+
+// ============================================================================
+// NOTIFICATIONS & ANNOUNCEMENTS CENTER
+// ============================================================================
+export const INITIAL_NOTIFICATIONS = [
+  {
+    id: 'notif-1',
+    targetRole: 'Student',
+    category: 'Assignment',
+    title: 'New Assignment: ER Diagram & 3NF Case Study',
+    message: 'Dr. Ramesh Verma assigned a new DBMS & SQL project due on 2026-12-24.',
+    createdAt: '2026-12-10 09:30',
+    isRead: false,
+  },
+  {
+    id: 'notif-2',
+    targetRole: 'Student',
+    category: 'Feedback',
+    title: 'Assignment Graded: Java Multithreading Project',
+    message: 'You scored 46/50. Mentor feedback: Clean thread synchronization and clear exception hierarchy.',
+    createdAt: '2026-12-12 10:15',
+    isRead: false,
+  },
+  {
+    id: 'notif-3',
+    targetRole: 'Student',
+    category: 'Quiz',
+    title: 'Quiz Reminder: Probability & Hypothesis Testing',
+    message: 'Applied Statistics quiz is live! Duration: 12 minutes.',
+    createdAt: '2026-12-13 11:00',
+    isRead: true,
+  },
+  {
+    id: 'notif-4',
+    targetRole: 'Parent',
+    category: 'Attendance',
+    title: 'Attendance Shortage Alert (70.9%)',
+    message: 'Aarav Sharma is currently below the 75% mandatory attendance cutoff in Applied Statistics & FEE.',
+    createdAt: '2026-12-13 15:00',
+    isRead: false,
+  },
+  {
+    id: 'notif-5',
+    targetRole: 'Parent',
+    category: 'Marks',
+    title: 'Mid-Term Marks & Assignment Evaluation Updated',
+    message: 'Aarav Sharma scored 46/50 in OOPS in Java assignment and maintains 90.2% average marks.',
+    createdAt: '2026-12-12 10:20',
+    isRead: false,
+  },
+  {
+    id: 'notif-6',
+    targetRole: 'All',
+    category: 'Announcement',
+    title: 'End-Semester Practical Viva Schedule Released',
+    message: 'Semester 6 practical examinations begin from 2027-01-05. Check the Exam Schedule tab.',
+    createdAt: '2026-12-14 12:00',
+    isRead: false,
+  },
+];
+
+// ============================================================================
+// CLASS TIMETABLE & EXAM SCHEDULES
+// ============================================================================
+export const INITIAL_TIMETABLE = [
+  {
+    id: 'tt-1',
+    subject: 'DBMS & SQL',
+    subjectCode: 'CS-301',
+    dayOfWeek: 'Monday',
+    classDate: '2026-12-21',
+    startTime: '09:00',
+    endTime: '10:00',
+    room: 'LH-203',
+    targetSection: 'CSE-A',
+    mentorName: 'Dr. Ramesh Verma',
+    details: 'Query Optimization & B+ Tree Indexing',
+  },
+  {
+    id: 'tt-2',
+    subject: 'Applied Statistics',
+    subjectCode: 'MA-302',
+    dayOfWeek: 'Monday',
+    classDate: '2026-12-21',
+    startTime: '10:15',
+    endTime: '11:15',
+    room: 'LH-201',
+    targetSection: 'CSE-A',
+    mentorName: 'Prof. Sunita Rao',
+    details: 'Chi-Square & Hypothesis Testing Practice',
+  },
+  {
+    id: 'tt-3',
+    subject: 'OOPS in Java',
+    subjectCode: 'CS-303',
+    dayOfWeek: 'Tuesday',
+    classDate: '2026-12-22',
+    startTime: '11:30',
+    endTime: '12:30',
+    room: 'LH-204',
+    targetSection: 'CSE-A',
+    mentorName: 'Prof. Amit Kulkarni',
+    details: 'Concurrency, Executors & Stream API',
+  },
+  {
+    id: 'tt-4',
+    subject: 'FEE (Electrical Eng.)',
+    subjectCode: 'EE-304',
+    dayOfWeek: 'Wednesday',
+    classDate: '2026-12-23',
+    startTime: '09:00',
+    endTime: '10:00',
+    room: 'LH-105',
+    targetSection: 'CSE-A',
+    mentorName: 'Dr. Harish Chandra',
+    details: 'AC Resonance & 3-Phase Circuits',
+  },
+  {
+    id: 'tt-5',
+    subject: 'Database Systems Lab',
+    subjectCode: 'CS-305L',
+    dayOfWeek: 'Thursday',
+    classDate: '2026-12-24',
+    startTime: '14:00',
+    endTime: '16:00',
+    room: 'CS-Lab 3',
+    targetSection: 'CSE-A',
+    mentorName: 'Er. Neha Gupta',
+    details: 'PL/SQL Triggers & Stored Procedures Lab',
+  },
+];
+
+export const INITIAL_EXAM_SCHEDULES = [
+  {
+    id: 'exam-1',
+    examName: 'End-Semester Theory Exam',
+    subject: 'DBMS & SQL',
+    subjectCode: 'CS-301',
+    examDate: '2027-01-06',
+    startTime: '09:30',
+    endTime: '12:30',
+    room: 'Exam Hall A-101',
+    semester: 'Semester 6',
+  },
+  {
+    id: 'exam-2',
+    examName: 'End-Semester Theory Exam',
+    subject: 'Applied Statistics',
+    subjectCode: 'MA-302',
+    examDate: '2027-01-09',
+    startTime: '09:30',
+    endTime: '12:30',
+    room: 'Exam Hall C-102',
+    semester: 'Semester 6',
+  },
+  {
+    id: 'exam-3',
+    examName: 'End-Semester Theory Exam',
+    subject: 'OOPS in Java',
+    subjectCode: 'CS-303',
+    examDate: '2027-01-12',
+    startTime: '09:30',
+    endTime: '12:30',
+    room: 'Exam Hall B-204',
+    semester: 'Semester 6',
+  },
+  {
+    id: 'exam-4',
+    examName: 'End-Semester Theory Exam',
+    subject: 'FEE (Electrical Eng.)',
+    subjectCode: 'EE-304',
+    examDate: '2027-01-15',
+    startTime: '09:30',
+    endTime: '12:30',
+    room: 'Exam Hall A-105',
+    semester: 'Semester 6',
+  },
+];
+
+// ============================================================================
+// PARENT FEE RECORDS & LEAVE REQUESTS
+// ============================================================================
+export const INITIAL_FEE_RECORDS = [
+  {
+    id: 'fee-1',
+    title: 'Semester 6 Tuition Fee',
+    academicTerm: 'Spring 2026-27',
+    totalAmount: 78000,
+    paidAmount: 78000,
+    dueDate: '2026-08-15',
+    status: 'Paid',
+    receiptNumber: 'TUI-2026-6140',
+    paidAt: '2026-08-10',
+  },
+  {
+    id: 'fee-2',
+    title: 'University Examination Fee',
+    academicTerm: 'Semester 6',
+    totalAmount: 3500,
+    paidAmount: 3500,
+    dueDate: '2026-10-05',
+    status: 'Paid',
+    receiptNumber: 'EXM-2026-2091',
+    paidAt: '2026-10-02',
+  },
+  {
+    id: 'fee-3',
+    title: 'Laboratory & Computing Resource Fee',
+    academicTerm: 'Semester 6',
+    totalAmount: 6500,
+    paidAmount: 6500,
+    dueDate: '2026-09-01',
+    status: 'Paid',
+    receiptNumber: 'LAB-2026-4418',
+    paidAt: '2026-08-29',
+  },
+  {
+    id: 'fee-4',
+    title: 'College Transport Bus Fee (Route #14)',
+    academicTerm: 'Quarter 4 (2026-27)',
+    totalAmount: 9000,
+    paidAmount: 0,
+    dueDate: '2026-12-30',
+    status: 'Pending',
+    receiptNumber: null,
+    paidAt: null,
+  },
+];
+
+export const INITIAL_LEAVE_REQUESTS = [
+  {
+    id: 'leave-1',
+    studentId: 'STU2026',
+    studentName: 'Aarav Sharma',
+    parentName: 'Rajesh Sharma',
+    startDate: '2026-11-10',
+    endDate: '2026-11-11',
+    reason: 'Attending elder sister wedding ceremony out of town.',
+    status: 'Approved',
+    mentorRemarks: 'Approved. Make sure to collect DBMS lab notes from classmates.',
+    createdAt: '2026-11-05',
+  },
+];
+
+
 

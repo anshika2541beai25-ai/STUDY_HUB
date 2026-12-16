@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { INITIAL_STUDENT_TASKS, INITIAL_TEACHER_FEEDBACK, INITIAL_COLLEGE_QUIZZES } from '../../data/mockData';
+import { useData } from '../../context/DataContext';
 import ProgressBar from '../common/ProgressBar';
 
-const MENTOR_NOTES_STORAGE_KEY = 'studysphere_mentor_notes';
-const STORAGE_QUIZZES_KEY = 'studysphere_quizzes';
 const STORAGE_XP_KEY = 'studysphere_student_xp';
 const STORAGE_CLAIMED_XP_KEY = 'studysphere_daily_xp_claimed';
 
@@ -18,21 +16,28 @@ const STUDY_TIPS = [
 
 /**
  * StudentDashboard Component
- * Highly engaging academic command center:
- * - Dynamic greeting based on time of day
- * - Gamified Scholar Level & XP bar with daily reward claim
- * - Daily Study Tip interactive rotator
- * - Quick Action Cards for fast navigation
- * - Embedded Interactive Focus Timer
- * - Achievement Badges (Streak, Accuracy, Rank)
- * - Synced Mentor Notes and Quiz alerts
- * - Task Checklist with celebratory completion state
+ * Preserves the interactive academic command center while connecting
+ * live assignments, notifications, mentor feedback, quizzes, and attendance.
  */
 function StudentDashboard({ user = {} }) {
-  const [tasks, setTasks]         = useState(INITIAL_STUDENT_TASKS);
-  const [loading, setLoading]     = useState(true);
-  const [newTask, setNewTask]     = useState('');
-  const [tipIndex, setTipIndex]   = useState(0);
+  const {
+    quizzes,
+    quizSubmissions,
+    mentorFeedback,
+    assignments,
+    assignmentSubmissions,
+    notifications,
+    attendanceSummary,
+    timetable,
+    studyPlans: tasks,
+    addStudyPlan,
+    toggleStudyPlan,
+    focusHistory,
+  } = useData();
+
+  const [loading, setLoading] = useState(true);
+  const [newTask, setNewTask] = useState('');
+  const [tipIndex, setTipIndex] = useState(0);
 
   // Gamification XP state
   const [xp, setXp] = useState(() => {
@@ -59,47 +64,6 @@ function StudentDashboard({ user = {} }) {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [focusSessionsCompleted, setFocusSessionsCompleted] = useState(2);
 
-  // Load mentor guidance notes broadcast to students
-  const [mentorNotes, setMentorNotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(MENTOR_NOTES_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_TEACHER_FEEDBACK;
-    } catch {
-      return INITIAL_TEACHER_FEEDBACK;
-    }
-  });
-
-  // Load quizzes published by mentors
-  const [quizzes, setQuizzes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_QUIZZES_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_COLLEGE_QUIZZES;
-    } catch {
-      return INITIAL_COLLEGE_QUIZZES;
-    }
-  });
-
-  // Re-sync mentor notes & quizzes when storage changes
-  useEffect(() => {
-    const handleStorageChange = () => {
-      try {
-        const savedNotes = localStorage.getItem(MENTOR_NOTES_STORAGE_KEY);
-        if (savedNotes) setMentorNotes(JSON.parse(savedNotes));
-
-        const savedQz = localStorage.getItem(STORAGE_QUIZZES_KEY);
-        if (savedQz) setQuizzes(JSON.parse(savedQz));
-
-        const savedXp = localStorage.getItem(STORAGE_XP_KEY);
-        if (savedXp) setXp(parseInt(savedXp, 10));
-      } catch {
-        // fallback
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
-
-  // Timer countdown effect
   useEffect(() => {
     let interval = null;
     if (isTimerRunning && timerSeconds > 0) {
@@ -109,33 +73,45 @@ function StudentDashboard({ user = {} }) {
     } else if (timerSeconds === 0 && isTimerRunning) {
       setIsTimerRunning(false);
       setFocusSessionsCompleted((prev) => prev + 1);
-      // Award XP
       const newXp = xp + 50;
       setXp(newXp);
       localStorage.setItem(STORAGE_XP_KEY, String(newXp));
-      alert('🎉 Awesome! 25-minute Focus Session complete! +50 Scholar XP awarded!');
     }
     return () => clearInterval(interval);
   }, [isTimerRunning, timerSeconds, xp]);
 
-  // Initial loading simulation
   useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 350);
+    const t = setTimeout(() => setLoading(false), 250);
     return () => clearTimeout(t);
   }, []);
 
-  const completedCount     = tasks.filter((t) => t.completed).length;
-  const totalTasks         = tasks.length;
+  const completedCount = tasks.filter((t) => t.completed).length;
+  const totalTasks = tasks.length;
   const progressPercentage = totalTasks > 0 ? Math.round((completedCount / totalTasks) * 100) : 0;
 
-  const handleToggleTask = (id) => {
-    setTasks(tasks.map((task) => task.id === id ? { ...task, completed: !task.completed } : task));
+  const pendingAssignments = assignments.filter(
+    (a) => !assignmentSubmissions.some((s) => s.assignmentId === a.id)
+  );
+  const unreadAlerts = notifications.filter(
+    (n) => !n.isRead && (n.targetRole === 'Student' || n.targetRole === 'All')
+  );
+  const avgQuizAccuracy = quizSubmissions.length
+    ? (quizSubmissions.reduce((acc, s) => acc + s.percentage, 0) / quizSubmissions.length).toFixed(1)
+    : '0.0';
+
+  const handleToggleTask = async (id) => {
+    await toggleStudyPlan(id);
   };
 
-  const handleAddTask = (e) => {
+  const handleAddTask = async (e) => {
     e.preventDefault();
     if (!newTask.trim()) return;
-    setTasks([...tasks, { id: Date.now(), title: newTask.trim(), completed: false }]);
+    await addStudyPlan({
+      title: newTask.trim(),
+      subject: 'General',
+      planType: 'daily',
+      dueDate: new Date().toISOString().split('T')[0],
+    });
     setNewTask('');
   };
 
@@ -149,7 +125,7 @@ function StudentDashboard({ user = {} }) {
       localStorage.setItem(STORAGE_XP_KEY, String(newXp));
       localStorage.setItem(STORAGE_CLAIMED_XP_KEY, 'true');
     } catch {
-      // storage failed
+      // fallback
     }
     setTimeout(() => setClaimCelebration(false), 3500);
   };
@@ -158,16 +134,13 @@ function StudentDashboard({ user = {} }) {
     setTipIndex((prev) => (prev + 1) % STUDY_TIPS.length);
   };
 
-  // Time-of-day greeting
   const currentHour = new Date().getHours();
   const timeGreeting = currentHour < 12 ? '🌅 Good morning' : currentHour < 17 ? '☀️ Good afternoon' : '🌙 Good evening';
   const todayFormatted = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
-  // Format timer MM:SS
   const timerMinutes = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
   const timerSecs = String(timerSeconds % 60).padStart(2, '0');
 
-  // Scholar Level calculation
   const scholarLevel = Math.floor(xp / 250) + 1;
   const levelProgress = ((xp % 250) / 250) * 100;
   const xpToNextLevel = 250 - (xp % 250);
@@ -193,10 +166,8 @@ function StudentDashboard({ user = {} }) {
           background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%)',
           color: '#ffffff',
           padding: '28px',
-          position: 'relative',
-          overflow: 'hidden',
           borderRadius: 'var(--radius-md)',
-          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.15)'
+          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.15)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
@@ -204,14 +175,14 @@ function StudentDashboard({ user = {} }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
               <span className="pulse-dot"></span>
               <span style={{ fontSize: '0.85rem', color: '#93c5fd', fontWeight: '600', letterSpacing: '0.5px' }}>
-                {todayFormatted} · SEMESTER 4 B.TECH CSE
+                {todayFormatted} · SEMESTER 6 B.TECH CSE
               </span>
             </div>
             <h2 style={{ fontSize: '1.85rem', fontWeight: '800', margin: '0 0 6px 0', letterSpacing: '-0.5px' }}>
               {timeGreeting}, {user.name || 'Scholar'}!
             </h2>
-            <p style={{ color: '#e0e7ff', margin: 0, fontSize: '0.98rem', maxWidth: '600px', lineHeight: '1.5' }}>
-              Your academic momentum is looking strong. You have <strong>{quizzes.length} active quiz</strong> and <strong>{tasks.filter(t => !t.completed).length} study tasks</strong> queued for today.
+            <p style={{ color: '#e0e7ff', margin: 0, fontSize: '0.98rem', maxWidth: '620px', lineHeight: '1.5' }}>
+              You have <strong>{pendingAssignments.length} pending assignments</strong>, <strong>{quizzes.length} active quizzes</strong>, and <strong>{unreadAlerts.length} unread notifications</strong>.
             </p>
           </div>
 
@@ -223,7 +194,7 @@ function StudentDashboard({ user = {} }) {
               padding: '14px 18px',
               borderRadius: '12px',
               border: '1px solid rgba(255, 255, 255, 0.2)',
-              minWidth: '220px'
+              minWidth: '220px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
@@ -241,7 +212,7 @@ function StudentDashboard({ user = {} }) {
                   height: '100%',
                   background: 'linear-gradient(90deg, #60a5fa, #fbbf24)',
                   borderRadius: '6px',
-                  transition: 'width 0.4s ease'
+                  transition: 'width 0.4s ease',
                 }}
               />
             </div>
@@ -250,6 +221,7 @@ function StudentDashboard({ user = {} }) {
                 {xpToNextLevel} XP to Level {scholarLevel + 1}
               </span>
               <button
+                type="button"
                 onClick={handleClaimDailyXp}
                 disabled={xpClaimed}
                 style={{
@@ -261,7 +233,6 @@ function StudentDashboard({ user = {} }) {
                   fontSize: '0.72rem',
                   fontWeight: '700',
                   cursor: xpClaimed ? 'default' : 'pointer',
-                  transition: 'all 0.2s ease'
                 }}
               >
                 {xpClaimed ? '✓ Claimed' : '+35 Daily XP'}
@@ -282,7 +253,7 @@ function StudentDashboard({ user = {} }) {
               color: '#6ee7b7',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px'
+              gap: '8px',
             }}
           >
             <span>✨</span> Daily attendance bonus claimed! +35 XP added to your academic level!
@@ -295,81 +266,73 @@ function StudentDashboard({ user = {} }) {
         <h3 style={{ fontSize: '1rem', color: 'var(--text-secondary)', fontWeight: '700', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
           ⚡ Quick Action Center
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-          <Link to="/student/quizzes" className="quick-action-card">
-            <div className="quick-action-icon" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>
-              📝
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+          <Link to="/student/assignments" className="quick-action-card">
+            <div className="quick-action-icon" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>📑</div>
+            <div>
+              <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Assignments</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{pendingAssignments.length} Pending Upload</div>
             </div>
+          </Link>
+
+          <Link to="/student/quizzes" className="quick-action-card">
+            <div className="quick-action-icon" style={{ backgroundColor: '#f0fdf4', color: '#16a34a' }}>📝</div>
             <div>
               <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Attempt Quiz</div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{quizzes.length} Tests Ready</div>
             </div>
           </Link>
 
-          <Link to="/student/materials" className="quick-action-card">
-            <div className="quick-action-icon" style={{ backgroundColor: '#f0fdf4', color: '#16a34a' }}>
-              🛒
-            </div>
+          <Link to="/student/analytics" className="quick-action-card">
+            <div className="quick-action-icon" style={{ backgroundColor: '#faf5ff', color: '#9333ea' }}>📈</div>
             <div>
-              <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Study Locker</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Notes &amp; E-Books</div>
+              <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Analytics &amp; Marks</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Attendance: {attendanceSummary.overallPercentage}%</div>
             </div>
           </Link>
 
-          <Link to="/student/timer" className="quick-action-card">
-            <div className="quick-action-icon" style={{ backgroundColor: '#faf5ff', color: '#9333ea' }}>
-              ⏱️
-            </div>
+          <Link to="/student/planner" className="quick-action-card">
+            <div className="quick-action-icon" style={{ backgroundColor: '#fff7ed', color: '#ea580c' }}>📅</div>
             <div>
-              <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Focus Stopwatch</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Full Screen Timer</div>
-            </div>
-          </Link>
-
-          <Link to="/parent/attendance" className="quick-action-card">
-            <div className="quick-action-icon" style={{ backgroundColor: '#fff7ed', color: '#ea580c' }}>
-              📅
-            </div>
-            <div>
-              <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Attendance Register</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>85.2% · Safe Cutoff</div>
+              <div style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>Study Planner</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{timetable.length} Classes Scheduled</div>
             </div>
           </Link>
         </div>
       </div>
 
-      {/* Gamified Achievements & Key Stats Row */}
+      {/* Key Stats Row */}
       <div className="dashboard-grid">
         <div className="card" style={{ borderTop: '4px solid #2563eb' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div className="stat-card-lbl">🔥 Study Streak</div>
-            <span className="badge-streak">On Fire!</span>
+            <div className="stat-card-lbl">⏱️ Focus Sessions</div>
+            <span className="badge-streak">Logged</span>
           </div>
-          <div className="stat-card-val">6 Days</div>
+          <div className="stat-card-val">{focusHistory.filter((f) => f.sessionType === 'focus').length}</div>
           <p style={{ margin: '6px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Log in tomorrow to reach a 7-day milestone badge.
+            Total {focusHistory.filter((f) => f.sessionType === 'focus').reduce((a, b) => a + b.durationMinutes, 0)} focus minutes logged.
           </p>
         </div>
 
         <div className="card" style={{ borderTop: '4px solid #10b981' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div className="stat-card-lbl">🎯 Quiz Accuracy</div>
-            <span className="badge-rank">Top 5%</span>
+            <span className="badge-rank">Evaluated</span>
           </div>
-          <div className="stat-card-val">94.2%</div>
+          <div className="stat-card-val">{avgQuizAccuracy}%</div>
           <p style={{ margin: '6px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Average score across DBMS &amp; Statistics tests.
+            Based on {quizSubmissions.length} submitted quiz attempt(s).
           </p>
         </div>
 
         <div className="card" style={{ borderTop: '4px solid #f59e0b' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div className="stat-card-lbl">🏆 Cohort Rank</div>
-            <span className="badge-xp">Honors</span>
+            <div className="stat-card-lbl">📅 Attendance</div>
+            <span className="badge-xp">{attendanceSummary.overallPercentage < 75 ? 'Alert' : 'Safe'}</span>
           </div>
-          <div className="stat-card-val">#4</div>
+          <div className="stat-card-val">{attendanceSummary.overallPercentage}%</div>
           <p style={{ margin: '6px 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Out of 78 engineering students in CSE Section A.
+            {attendanceSummary.totalAttended} / {attendanceSummary.totalConducted} classes attended.
           </p>
         </div>
 
@@ -389,8 +352,6 @@ function StudentDashboard({ user = {} }) {
 
       {/* Two-Column Interactive Row: Mini Focus Pomodoro & Daily Pro Study Tip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '28px' }}>
-        
-        {/* Interactive Mini Focus Session Widget */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
@@ -420,7 +381,7 @@ function StudentDashboard({ user = {} }) {
                 borderRadius: '12px',
                 border: '1px solid var(--border-color)',
                 display: 'inline-block',
-                minWidth: '180px'
+                minWidth: '180px',
               }}
             >
               {timerMinutes}:{timerSecs}
@@ -429,6 +390,7 @@ function StudentDashboard({ user = {} }) {
 
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
+              type="button"
               onClick={() => setIsTimerRunning(!isTimerRunning)}
               className="btn-primary"
               style={{ flex: 1, padding: '10px 14px', fontSize: '0.9rem' }}
@@ -436,13 +398,13 @@ function StudentDashboard({ user = {} }) {
               {isTimerRunning ? '⏸ Pause Focus' : '▶ Start 25m Focus'}
             </button>
             <button
+              type="button"
               onClick={() => {
                 setIsTimerRunning(false);
                 setTimerSeconds(25 * 60);
               }}
               className="btn-secondary"
               style={{ padding: '10px 14px', fontSize: '0.85rem' }}
-              title="Reset Timer"
             >
               ↺ Reset
             </button>
@@ -452,7 +414,6 @@ function StudentDashboard({ user = {} }) {
           </div>
         </div>
 
-        {/* Interactive Rotating Study Tip Ticker */}
         <div
           className="card"
           style={{
@@ -460,7 +421,7 @@ function StudentDashboard({ user = {} }) {
             border: '1px solid #e2e8f0',
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'space-between'
+            justifyContent: 'space-between',
           }}
         >
           <div>
@@ -470,10 +431,10 @@ function StudentDashboard({ user = {} }) {
                 <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--primary-dark)' }}>Study Science Hack</h3>
               </div>
               <button
+                type="button"
                 onClick={nextStudyTip}
                 className="btn-secondary"
                 style={{ padding: '4px 10px', fontSize: '0.78rem' }}
-                title="View another tip"
               >
                 Next Tip ↺
               </button>
@@ -496,35 +457,34 @@ function StudentDashboard({ user = {} }) {
               color: 'var(--text-secondary)',
               display: 'flex',
               justifyContent: 'space-between',
-              alignItems: 'center'
+              alignItems: 'center',
             }}
           >
             <span>💡 Tip {tipIndex + 1} of {STUDY_TIPS.length}</span>
             <span style={{ fontWeight: '600', color: 'var(--primary-medium)' }}>Evidence-Based Learning</span>
           </div>
         </div>
-
       </div>
 
-      {/* SECTION: Mentor Guidance Notes for this Student */}
-      {mentorNotes.length > 0 && (
+      {/* SECTION: Mentor Guidance Notes */}
+      {mentorFeedback.length > 0 && (
         <div className="card" style={{ marginBottom: '28px', borderLeft: '5px solid var(--primary-medium)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
             <div>
               <h3 style={{ color: 'var(--primary-dark)', margin: 0, fontSize: '1.25rem' }}>
-                🎓 Academic Guidance from Your Mentor ({mentorNotes.length})
+                🎓 Academic Guidance from Your Mentor ({mentorFeedback.length})
               </h3>
               <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                Direct suggestions, feedback, and notes broadcasted by faculty mentors.
+                Direct feedback, improvement suggestions, and notes published by faculty mentors.
               </p>
             </div>
-            <span style={{ fontSize: '0.8rem', backgroundColor: 'var(--primary-subtle)', color: 'var(--primary-medium)', padding: '4px 12px', borderRadius: '12px', fontWeight: 'bold' }}>
-              Mentor Feedback Active
-            </span>
+            <Link to="/student/notes" className="btn-secondary" style={{ fontSize: '0.85rem', textDecoration: 'none' }}>
+              Open Notes →
+            </Link>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {mentorNotes.map((note) => (
+            {mentorFeedback.slice(0, 3).map((note) => (
               <div
                 key={note.id}
                 style={{
@@ -532,41 +492,31 @@ function StudentDashboard({ user = {} }) {
                   padding: '14px 16px',
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--border-color)',
-                  transition: 'transform 0.15s ease',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>
-                      📚 Course: {note.subject}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        fontWeight: '600',
-                        backgroundColor: note.studentName === 'All Students' ? 'var(--primary-subtle)' : '#f1f5f9',
-                        color: note.studentName === 'All Students' ? 'var(--primary-medium)' : 'var(--text-secondary)',
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                      }}
-                    >
-                      {note.studentName === 'All Students' ? '📢 All Students' : `👤 ${note.studentName}`}
-                    </span>
-                  </div>
+                  <span style={{ fontWeight: '700', color: 'var(--primary-dark)', fontSize: '0.95rem' }}>
+                    📚 Course: {note.subject}
+                  </span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     📅 {note.date} {note.mentorName ? `· Mentor: ${note.mentorName}` : ''}
                   </span>
                 </div>
-                <p style={{ marginTop: '8px', color: 'var(--text-primary)', fontSize: '0.92rem', lineHeight: '1.5' }}>
+                <p style={{ marginTop: '8px', color: 'var(--text-primary)', fontSize: '0.92rem' }}>
                   "{note.text}"
                 </p>
+                {note.suggestions && (
+                  <p style={{ marginTop: '6px', color: '#0369a1', fontSize: '0.85rem' }}>
+                    💡 Suggestion: {note.suggestions}
+                  </p>
+                )}
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* SECTION: Assigned Quizzes from Mentors */}
+      {/* SECTION: Assigned Quizzes */}
       {quizzes.length > 0 && (
         <div className="card" style={{ marginBottom: '28px', borderLeft: '5px solid #2563eb' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
@@ -574,9 +524,6 @@ function StudentDashboard({ user = {} }) {
               <h3 style={{ color: 'var(--primary-dark)', margin: 0, fontSize: '1.25rem' }}>
                 📝 Active Quizzes &amp; Tests Assigned ({quizzes.length})
               </h3>
-              <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                Course evaluation quizzes published by faculty mentors for continuous assessment.
-              </p>
             </div>
             <Link to="/student/quizzes" className="btn-secondary" style={{ width: 'auto', fontSize: '0.85rem', textDecoration: 'none' }}>
               View All Quizzes →
@@ -596,7 +543,6 @@ function StudentDashboard({ user = {} }) {
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   gap: '12px',
-                  boxShadow: 'var(--shadow-sm)'
                 }}
               >
                 <div>
@@ -629,7 +575,7 @@ function StudentDashboard({ user = {} }) {
         </div>
       )}
 
-      {/* Daily Study Task Goal with celebration */}
+      {/* Daily Study Task Goal */}
       <div className="card" style={{ marginBottom: '28px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
@@ -645,26 +591,6 @@ function StudentDashboard({ user = {} }) {
         <div style={{ marginTop: '12px' }}>
           <ProgressBar percentage={progressPercentage} height="14px" />
         </div>
-
-        {progressPercentage === 100 && (
-          <div
-            style={{
-              marginTop: '14px',
-              backgroundColor: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              padding: '10px 14px',
-              borderRadius: '8px',
-              color: '#065f46',
-              fontSize: '0.88rem',
-              fontWeight: '600',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            <span>🎉</span> Outstanding work! You have finished 100% of today's study goals!
-          </div>
-        )}
       </div>
 
       {/* Task list */}
@@ -686,7 +612,7 @@ function StudentDashboard({ user = {} }) {
                 alignItems: 'center',
                 gap: '12px',
                 borderBottom: '1px solid var(--border-color)',
-                cursor: 'pointer'
+                cursor: 'pointer',
               }}
               onClick={() => handleToggleTask(task.id)}
             >
@@ -703,7 +629,7 @@ function StudentDashboard({ user = {} }) {
                   textDecoration: task.completed ? 'line-through' : 'none',
                   color: task.completed ? 'var(--text-muted)' : 'var(--text-primary)',
                   fontWeight: task.completed ? 'normal' : '500',
-                  flex: 1
+                  flex: 1,
                 }}
               >
                 {task.title}
@@ -715,7 +641,6 @@ function StudentDashboard({ user = {} }) {
           ))}
         </ul>
 
-        {/* Add task form */}
         <form onSubmit={handleAddTask} style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
           <input
             type="text"

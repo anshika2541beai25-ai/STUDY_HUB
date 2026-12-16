@@ -3,14 +3,16 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { BrandLogo } from '../common/Icons';
 
+
 function LoginPage() {
-  const { login } = useAuth();
+  const { login, isSupabaseConfigured } = useAuth();
 
   const [selectedRole, setSelectedRole] = useState('Student');
-  const [email, setEmail]               = useState('');
-  const [password, setPassword]         = useState('');
-  const [errors, setErrors]             = useState({});
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Field-level validation
   const validate = () => {
@@ -29,7 +31,7 @@ function LoginPage() {
     return e;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const fieldErrors = validate();
     if (Object.keys(fieldErrors).length > 0) {
@@ -39,10 +41,15 @@ function LoginPage() {
     }
     setErrors({});
     setErrorMessage('');
+    setIsSubmitting(true);
 
-    const res = login(selectedRole, { email: email.trim(), password });
-    if (!res.ok) {
-      setErrorMessage(res.message);
+    try {
+      const res = await login(selectedRole, { email: email.trim(), password });
+      if (!res.ok) {
+        setErrorMessage(res.message);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -55,6 +62,20 @@ function LoginPage() {
           </div>
           <h1 className="login-title">StudySphere</h1>
           <p className="login-subtitle">College Student &amp; Academic Mentorship Portal</p>
+          <span
+            style={{
+              display: 'inline-block',
+              marginTop: '8px',
+              fontSize: '0.75rem',
+              padding: '3px 10px',
+              borderRadius: '12px',
+              fontWeight: '600',
+              backgroundColor: isSupabaseConfigured ? '#dcfce7' : '#eff6ff',
+              color: isSupabaseConfigured ? '#15803d' : '#1d4ed8',
+            }}
+          >
+            {isSupabaseConfigured ? '🟢 Connected to Supabase Auth' : '🔵 Local Demo Mode Active'}
+          </span>
         </header>
 
         {/* Role Tabs */}
@@ -105,9 +126,17 @@ function LoginPage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="user-password">
-              Password
-            </label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="form-label" htmlFor="user-password" style={{ marginBottom: '6px' }}>
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                style={{ fontSize: '0.82rem', color: 'var(--primary-medium)', fontWeight: '600', textDecoration: 'none', marginBottom: '6px' }}
+              >
+                Forgot Password?
+              </Link>
+            </div>
             <input
               id="user-password"
               type="password"
@@ -126,8 +155,13 @@ function LoginPage() {
             )}
           </div>
 
-          <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '8px' }}>
-            Sign In as {selectedRole}
+          <button
+            type="submit"
+            className="btn-primary"
+            style={{ width: '100%', marginTop: '8px' }}
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? 'Signing In...' : `Sign In as ${selectedRole}`}
           </button>
         </form>
 

@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
+import { updateMentorTableProfile } from '../../services/supabaseService';
 import Toast from '../common/Toast';
-import { MentorAvatarIcon, ProfileIcon } from '../common/Icons';
+import ChangePasswordCard from '../common/ChangePasswordCard';
+import { MentorAvatarIcon } from '../common/Icons';
 
 export function MentorStatCard({ title, value, icon }) {
   return (
@@ -13,30 +17,37 @@ export function MentorStatCard({ title, value, icon }) {
 }
 
 function MentorProfile({ user = {} }) {
+  const { updateProfile, isSupabaseConfigured } = useAuth();
+  const { studentsProgress, assignments, quizzes } = useData();
   const fileInputRef = useRef(null);
 
-  const [profile, setProfile] = useState(() => {
-    const saved = localStorage.getItem('studysphere_mentor_profile');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        // fallback
-      }
-    }
-    return {
-      name: user.name || 'Dr. Ramesh Verma',
-      mentorId: user.id || 'MTR2026',
-      email: user.email || 'ramesh.verma@studysphere.edu',
-      designation: 'Associate Professor & Academic Mentor',
-      department: user.department || 'Computer Science & Engineering',
-      college: 'College of Engineering & Technology',
-      cabin: 'Block B - Room 402',
-      officeHours: 'Mon-Thu 2:00 PM - 4:00 PM',
-      specialization: 'Artificial Intelligence & Distributed Systems',
-      avatar: null,
-    };
-  });
+  const [profile, setProfile] = useState(() => ({
+    name: user.name || 'Dr. Ramesh Verma',
+    mentorId: user.employeeCode || user.id || 'MTR2026',
+    email: user.email || 'ramesh@studysphere.edu',
+    designation: user.designation || 'Associate Professor & Academic Mentor',
+    department: user.department || 'Computer Science & Engineering',
+    college: 'College of Engineering & Technology',
+    cabin: user.cabin || 'Block B - Room 402',
+    officeHours: user.officeHours || 'Mon-Thu 2:00 PM - 4:00 PM',
+    specialization: user.specialization || 'Artificial Intelligence & Distributed Systems',
+    avatar: user.avatar || null,
+  }));
+
+  useEffect(() => {
+    setProfile((prev) => ({
+      ...prev,
+      name: user.name || prev.name,
+      mentorId: user.employeeCode || user.id || prev.mentorId,
+      email: user.email || prev.email,
+      designation: user.designation || prev.designation,
+      department: user.department || prev.department,
+      cabin: user.cabin || prev.cabin,
+      officeHours: user.officeHours || prev.officeHours,
+      specialization: user.specialization || prev.specialization,
+      avatar: user.avatar !== undefined ? user.avatar : prev.avatar,
+    }));
+  }, [user]);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(profile.name);
@@ -87,7 +98,7 @@ function MentorProfile({ user = {} }) {
     }
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     const updated = {
       ...profile,
@@ -101,6 +112,16 @@ function MentorProfile({ user = {} }) {
       avatar: editAvatar,
     };
     setProfile(updated);
+    await updateProfile({ name: editName, email: editEmail, department: editDepartment, avatar: editAvatar });
+    if (isSupabaseConfigured && user.mentorRecordId) {
+      await updateMentorTableProfile(user.mentorRecordId, {
+        designation: editDesignation,
+        department: editDepartment,
+        cabin: editCabin,
+        officeHours: editOfficeHours,
+        specialization: editSpecialization,
+      });
+    }
     setIsEditing(false);
     setToastMessage('Mentor profile updated successfully! ✅');
   };
@@ -376,14 +397,14 @@ function MentorProfile({ user = {} }) {
         )}
       </section>
 
-      {/* SECTION: Academic Mentorship Stats */}
+      {/* SECTION: Academic Mentorship Stats (Dynamic) */}
       <section>
         <h3 style={{ marginBottom: '14px', color: 'var(--primary-dark)' }}>📊 Academic Mentorship Overview</h3>
         <div className="dashboard-grid">
-          <MentorStatCard title="Assigned Mentees" value="28 Undergrads" icon="👥" />
-          <MentorStatCard title="Active Courses / Labs" value="4 Courses" icon="📚" />
-          <MentorStatCard title="Capstone Projects" value="6 Batches" icon="💡" />
-          <MentorStatCard title="Office Consultations" value="18 This Month" icon="💬" />
+          <MentorStatCard title="Assigned Mentees" value={`${studentsProgress.length} Undergrads`} icon="👥" />
+          <MentorStatCard title="Assignments Posted" value={`${assignments.length} Tasks`} icon="📑" />
+          <MentorStatCard title="Active Quizzes" value={`${quizzes.length} Quizzes`} icon="📝" />
+          <MentorStatCard title="Department" value={profile.department.split(' ')[0]} icon="🏛️" />
         </div>
       </section>
 
@@ -397,6 +418,8 @@ function MentorProfile({ user = {} }) {
           <li>Approve technical symposium and hackathon participation clearances.</li>
         </ul>
       </section>
+
+      <ChangePasswordCard />
     </div>
   );
 }
